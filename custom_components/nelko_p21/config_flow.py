@@ -28,9 +28,11 @@ from .const import (
     CONNECTION_AUTO,
     CONNECTIONS,
     DOMAIN,
+    LABEL_LENGTH_RANGE,
+    LABEL_WIDTH_RANGE,
 )
-from .protocol import P21Client, P21Error
-from .transport import NoRouteError, async_connect
+from .protocol import P21Error
+from .transport import NoRouteError, async_client
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -55,8 +57,8 @@ OPTIONS_SCHEMA = vol.Schema(
             selector.SelectSelectorConfig(options=CONNECTIONS, translation_key=CONF_CONNECTION)
         ),
         vol.Required(CONF_POLL_MINUTES, default=0): _number(0, 1440, "min"),
-        vol.Inclusive(CONF_LABEL_WIDTH, "size"): _number(6, 16, "mm"),
-        vol.Inclusive(CONF_LABEL_LENGTH, "size"): _number(10, 150, "mm"),
+        vol.Inclusive(CONF_LABEL_WIDTH, "size"): _number(*LABEL_WIDTH_RANGE, "mm"),
+        vol.Inclusive(CONF_LABEL_LENGTH, "size"): _number(*LABEL_LENGTH_RANGE, "mm"),
     }
 )
 
@@ -147,11 +149,8 @@ class NelkoConfigFlow(ConfigFlow, domain=DOMAIN):
     async def _async_test(self) -> str | None:
         """Talk to the printer and return an error key on failure."""
         try:
-            transport = await async_connect(self.hass, self._address, CONNECTION_AUTO)
-            try:
-                await P21Client(transport).get_config()
-            finally:
-                await transport.close()
+            async with async_client(self.hass, self._address) as client:
+                await client.get_config()
         except NoRouteError as err:
             _LOGGER.warning("No Bluetooth route to the printer: %s", err)
             return "no_route"

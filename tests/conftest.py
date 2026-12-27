@@ -77,10 +77,7 @@ def printer():
     async def connect(*args):
         return fake
 
-    with (
-        patch("custom_components.nelko_p21.coordinator.async_connect", connect),
-        patch("custom_components.nelko_p21.config_flow.async_connect", connect),
-    ):
+    with patch("custom_components.nelko_p21.transport.async_connect", connect):
         yield fake
 
 

@@ -1,15 +1,23 @@
 """Protocol tests with bytes from the recorded session."""
 
+from unittest.mock import patch
+
 import pytest
 
+from custom_components.nelko_p21 import protocol
 from custom_components.nelko_p21.protocol import (
     Label,
+    P21Client,
+    P21ConnectionError,
+    P21Error,
     Status,
     build_job,
     parse_battery,
     parse_config,
     parse_roll,
 )
+
+from .conftest import FakePrinter
 
 BLOCK = bytes.fromhex("000c011203000301121215280f0eed03")
 
@@ -56,3 +64,42 @@ def test_label_is_clipped_to_the_head():
 def test_job_requires_matching_bitmap():
     with pytest.raises(ValueError):
         build_job(Label(14, 40), 203, b"\xff", 15, 1)
+
+
+class SilentPrinter(FakePrinter):
+    """Accept everything and never answer."""
+
+    async def write(self, data):
+        self.jobs.append(data)
+
+
+@pytest.fixture
+def clock():
+    """Let every look at the clock take a second."""
+    with patch.object(protocol.time, "monotonic", side_effect=range(10_000)):
+        yield
+
+
+async def test_missing_reply_is_an_error(clock):
+    with pytest.raises(P21Error, match="received nothing"):
+        await P21Client(SilentPrinter()).get_config()
+
+
+async def test_silence_after_a_job_is_not_an_error(clock, caplog):
+    await P21Client(SilentPrinter()).wait_until_done(1)
+    assert "did not confirm" in caplog.text
+
+
+async def test_lost_connection_after_a_job_is_an_error(clock):
+    printer = SilentPrinter()
+    with (
+        patch.object(printer, "read", side_effect=P21ConnectionError("lost")),
+        pytest.raises(P21ConnectionError),
+    ):
+        await P21Client(printer).wait_until_done(1)
+
+
+async def test_late_replies_are_dropped():
+    printer = FakePrinter()
+    await printer.write(b"BATTERY?\r\n")
+    assert (await P21Client(printer).get_config()).dpi == 203
