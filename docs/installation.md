@@ -9,7 +9,7 @@ Prüfe zuerst, ob deine [Bluetooth-Hardware](./voraussetzungen#bluetooth-hardwar
 1. Den Button anklicken. Er öffnet das Repository im eigenen Home Assistant.
 2. **Installieren** wählen und Home Assistant neu starten, falls es dazu auffordert.
 
-Ohne Button: **Einstellungen > Marketplace** öffnen, oben rechts **Über Link hinzufügen** wählen und
+Ohne Button: **Einstellungen > Marketplace** öffnen, oben rechts „Add from link“ wählen und
 `stritti/ha-nelko-p21` eingeben.
 
 ::: tip Home Assistant 2026.10
