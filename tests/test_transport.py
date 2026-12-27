@@ -94,3 +94,12 @@ async def test_order_of_connections(hass, local, proxy, expected):
 async def test_receive_only_proxy_is_reported(hass):
     with _route(False, True, None), pytest.raises(module.NoRouteError):
         await module.async_connect(hass, ADDRESS, "auto")
+
+
+async def test_timeout_is_named_in_the_error():
+    device = SimpleNamespace(name="P21", address=ADDRESS)
+    with (
+        patch.object(module, "establish_connection", AsyncMock(side_effect=TimeoutError())),
+        pytest.raises(P21ConnectionError, match="TimeoutError"),
+    ):
+        await module.BleTransport.connect(device)
