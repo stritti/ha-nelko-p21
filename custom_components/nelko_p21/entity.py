@@ -18,14 +18,11 @@ class NelkoEntity(CoordinatorEntity[NelkoCoordinator]):
         super().__init__(coordinator)
         self._attr_translation_key = key
         self._attr_unique_id = f"{coordinator.address}_{key}"
-        config = coordinator.data.config if coordinator.data else None
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, coordinator.address)},
             connections={(dr.CONNECTION_BLUETOOTH, coordinator.address)},
             manufacturer="Nelko",
             name=coordinator.config_entry.title,
-            sw_version=config.firmware_version if config else None,
-            hw_version=config.hardware_version if config else None,
         )
 
     @property

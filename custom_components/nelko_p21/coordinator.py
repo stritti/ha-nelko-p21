@@ -3,13 +3,15 @@
 import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from dataclasses import replace
 from datetime import datetime, timedelta
 import logging
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_ADDRESS
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
@@ -23,6 +25,7 @@ from .const import (
 )
 from .protocol import (
     DEFAULT_DPI,
+    DEFAULT_GAP_MM,
     Label,
     P21Client,
     P21Error,
@@ -39,6 +42,10 @@ type NelkoConfigEntry = ConfigEntry[NelkoCoordinator]
 type Renderer = Callable[[tuple[int, int]], Rendered]
 
 STOCK_LABEL = Label(14, 40)
+
+
+def _with_status(state: PrinterState, status: Status) -> PrinterState:
+    return replace(state, roll=replace(state.roll, status=status))
 
 
 class NelkoCoordinator(DataUpdateCoordinator[PrinterState | None]):
@@ -88,8 +95,22 @@ class NelkoCoordinator(DataUpdateCoordinator[PrinterState | None]):
                 await action(client)
                 state = await client.get_state()
         except P21Error as err:
+            if isinstance(err, P21StatusError) and self.data:
+                self.async_set_updated_data(_with_status(self.data, err.status))
             raise self._error(err) from err
         self.async_set_updated_data(state)
+
+    @callback
+    def async_update_device(self) -> None:
+        """Copy the versions to the device once the printer has reported them."""
+        registry = dr.async_get(self.hass)
+        device = registry.async_get_device(identifiers={(DOMAIN, self.address)})
+        if self.data and device:
+            registry.async_update_device(
+                device.id,
+                sw_version=self.data.config.firmware_version,
+                hw_version=self.data.config.hardware_version,
+            )
 
     async def async_print(
         self,
@@ -102,10 +123,10 @@ class NelkoCoordinator(DataUpdateCoordinator[PrinterState | None]):
         preview: bool = False,
     ) -> None:
         """Render for the loaded label and print, or only show the result."""
-        override = Label(width_mm, length_mm) if width_mm and length_mm else None
+        size = (width_mm, length_mm) if width_mm and length_mm else None
         if preview:
             dpi = self.data.config.dpi if self.data else DEFAULT_DPI
-            label = self._choose_label(self.data, override) or STOCK_LABEL
+            label = self._choose_label(self.data, size) or STOCK_LABEL
             await self._async_render(renderer, label.dots(dpi))
             return
 
@@ -115,7 +136,7 @@ class NelkoCoordinator(DataUpdateCoordinator[PrinterState | None]):
                 state = await client.get_state()
                 if state.roll.status is not Status.READY:
                     raise P21StatusError(state.roll.status)
-                label = self._choose_label(state, override)
+                label = self._choose_label(state, size)
                 if label is None:
                     raise ServiceValidationError(
                         translation_domain=DOMAIN, translation_key="label_size_unknown"
@@ -123,6 +144,8 @@ class NelkoCoordinator(DataUpdateCoordinator[PrinterState | None]):
                 rendered = await self._async_render(renderer, label.dots(state.config.dpi))
                 await client.print_bitmap(label, state.config.dpi, rendered.bitmap, density, copies)
         except P21Error as err:
+            if isinstance(err, P21StatusError) and state:
+                state = _with_status(state, err.status)
             raise self._error(err) from err
         finally:
             if state is not None:
@@ -140,12 +163,18 @@ class NelkoCoordinator(DataUpdateCoordinator[PrinterState | None]):
         self.async_update_listeners()
         return rendered
 
-    def _choose_label(self, state: PrinterState | None, override: Label | None) -> Label | None:
-        """Prefer the explicit size, then the tag of the roll, then the options."""
-        if override:
-            return override
-        if state and state.roll.label:
-            return state.roll.label
+    def _choose_label(
+        self, state: PrinterState | None, size: tuple[int, int] | None
+    ) -> Label | None:
+        """Prefer the explicit size, then the tag of the roll, then the options.
+
+        An explicit size does not change the gap, which still comes from the tag.
+        """
+        roll_label = state.roll.label if state else None
+        if size:
+            return Label(*size, gap_mm=roll_label.gap_mm if roll_label else DEFAULT_GAP_MM)
+        if roll_label:
+            return roll_label
         options = self.config_entry.options
         width, length = options.get(CONF_LABEL_WIDTH), options.get(CONF_LABEL_LENGTH)
         return Label(int(width), int(length)) if width and length else None

@@ -33,6 +33,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: NelkoConfigEntry) -> boo
     coordinator = NelkoCoordinator(hass, entry)
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_on_unload(coordinator.async_add_listener(coordinator.async_update_device))
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     if bluetooth.async_address_present(hass, coordinator.address, connectable=True):
         entry.async_create_background_task(
