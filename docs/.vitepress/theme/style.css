@@ -1,0 +1,6 @@
+/* Labels are white and need an edge to be recognisable. */
+img[src*='etikett-'] {
+  border: 1px solid var(--vp-c-border);
+  border-radius: 10px;
+  background: #fff;
+}
