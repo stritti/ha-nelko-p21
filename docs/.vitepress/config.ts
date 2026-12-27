@@ -20,6 +20,7 @@ export default defineConfig({
         text: 'Einstieg',
         items: [
           { text: 'Voraussetzungen', link: '/voraussetzungen' },
+          { text: 'Hardware-Empfehlung', link: '/hardware' },
           { text: 'Installation', link: '/installation' },
         ],
       },

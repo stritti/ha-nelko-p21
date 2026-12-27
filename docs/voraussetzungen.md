@@ -17,7 +17,8 @@ Bluetooth-Mitschnitt des Ausgangsprojekts. Rückmeldungen zu echten Geräten sin
 | ESPHome-Proxy mit aktiven Verbindungen | ja | LE |
 | Shelly als Proxy | nein | leitet nur Empfangenes weiter |
 
-Der Adapter oder Proxy muss in Reichweite des Druckers sein.
+Der Adapter oder Proxy muss in Reichweite des Druckers sein. Welche Geräte sich anbieten, steht in der
+[Hardware-Empfehlung](./hardware).
 
 ## Ein Gerät zur Zeit
 

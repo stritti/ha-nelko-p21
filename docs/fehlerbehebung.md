@@ -3,7 +3,7 @@
 ## Keine Bluetooth-Hardware kann sich verbinden
 
 Home Assistant empfängt den Drucker nicht oder nur über einen Proxy, der keine Verbindungen aufbauen
-kann, etwa einen Shelly. Nötig ist [geeignete Hardware](./voraussetzungen#bluetooth-hardware) in
+kann, etwa einen Shelly. Nötig ist [geeignete Hardware](./hardware) in
 Reichweite.
 
 ## Keine Verbindung möglich
