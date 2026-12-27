@@ -1,0 +1,163 @@
+"""Printer access shared by all entities and actions."""
+
+import asyncio
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+from datetime import datetime, timedelta
+import logging
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CONF_ADDRESS
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
+
+from .const import (
+    CONF_CONNECTION,
+    CONF_LABEL_LENGTH,
+    CONF_LABEL_WIDTH,
+    CONF_POLL_MINUTES,
+    CONNECTION_AUTO,
+    DOMAIN,
+)
+from .protocol import (
+    DEFAULT_DPI,
+    Label,
+    P21Client,
+    P21Error,
+    P21StatusError,
+    PrinterState,
+    Status,
+)
+from .render import Rendered, RenderError
+from .transport import async_connect
+
+_LOGGER = logging.getLogger(__name__)
+
+type NelkoConfigEntry = ConfigEntry[NelkoCoordinator]
+type Renderer = Callable[[tuple[int, int]], Rendered]
+
+STOCK_LABEL = Label(14, 40)
+
+
+class NelkoCoordinator(DataUpdateCoordinator[PrinterState | None]):
+    """Connect on demand, because every connection makes the printer beep."""
+
+    config_entry: NelkoConfigEntry
+
+    def __init__(self, hass: HomeAssistant, entry: NelkoConfigEntry) -> None:
+        """Read the options."""
+        minutes = int(entry.options.get(CONF_POLL_MINUTES, 0))
+        super().__init__(
+            hass,
+            _LOGGER,
+            config_entry=entry,
+            name=entry.title,
+            update_interval=timedelta(minutes=minutes) if minutes else None,
+        )
+        self.address: str = entry.data[CONF_ADDRESS]
+        self.preview: bytes | None = None
+        self.preview_time: datetime | None = None
+        self._lock = asyncio.Lock()
+
+    @asynccontextmanager
+    async def _client(self) -> AsyncIterator[P21Client]:
+        async with self._lock:
+            transport = await async_connect(
+                self.hass,
+                self.address,
+                self.config_entry.options.get(CONF_CONNECTION, CONNECTION_AUTO),
+            )
+            try:
+                yield P21Client(transport)
+            finally:
+                await transport.close()
+
+    async def _async_update_data(self) -> PrinterState:
+        try:
+            async with self._client() as client:
+                return await client.get_state()
+        except P21Error as err:
+            raise UpdateFailed(str(err)) from err
+
+    async def async_execute(self, action: Callable[[P21Client], Awaitable[None]]) -> None:
+        """Run an action on the printer and read the state afterwards."""
+        try:
+            async with self._client() as client:
+                await action(client)
+                state = await client.get_state()
+        except P21Error as err:
+            raise self._error(err) from err
+        self.async_set_updated_data(state)
+
+    async def async_print(
+        self,
+        renderer: Renderer,
+        *,
+        width_mm: int | None = None,
+        length_mm: int | None = None,
+        density: int = 15,
+        copies: int = 1,
+        preview: bool = False,
+    ) -> None:
+        """Render for the loaded label and print, or only show the result."""
+        override = Label(width_mm, length_mm) if width_mm and length_mm else None
+        if preview:
+            dpi = self.data.config.dpi if self.data else DEFAULT_DPI
+            label = self._choose_label(self.data, override) or STOCK_LABEL
+            await self._async_render(renderer, label.dots(dpi))
+            return
+
+        state: PrinterState | None = None
+        try:
+            async with self._client() as client:
+                state = await client.get_state()
+                if state.roll.status is not Status.READY:
+                    raise P21StatusError(state.roll.status)
+                label = self._choose_label(state, override)
+                if label is None:
+                    raise ServiceValidationError(
+                        translation_domain=DOMAIN, translation_key="label_size_unknown"
+                    )
+                rendered = await self._async_render(renderer, label.dots(state.config.dpi))
+                await client.print_bitmap(label, state.config.dpi, rendered.bitmap, density, copies)
+        except P21Error as err:
+            raise self._error(err) from err
+        finally:
+            if state is not None:
+                self.async_set_updated_data(state)
+
+    async def _async_render(self, renderer: Renderer, size: tuple[int, int]) -> Rendered:
+        try:
+            rendered = await self.hass.async_add_executor_job(renderer, size)
+        except RenderError as err:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key=err.translation_key
+            ) from err
+        self.preview = rendered.preview
+        self.preview_time = dt_util.utcnow()
+        self.async_update_listeners()
+        return rendered
+
+    def _choose_label(self, state: PrinterState | None, override: Label | None) -> Label | None:
+        """Prefer the explicit size, then the tag of the roll, then the options."""
+        if override:
+            return override
+        if state and state.roll.label:
+            return state.roll.label
+        options = self.config_entry.options
+        width, length = options.get(CONF_LABEL_WIDTH), options.get(CONF_LABEL_LENGTH)
+        return Label(int(width), int(length)) if width and length else None
+
+    @staticmethod
+    def _error(err: P21Error) -> HomeAssistantError:
+        if isinstance(err, P21StatusError):
+            return HomeAssistantError(
+                translation_domain=DOMAIN, translation_key=f"status_{err.status.name.lower()}"
+            )
+        return HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="communication_failed",
+            translation_placeholders={"error": str(err)},
+        )

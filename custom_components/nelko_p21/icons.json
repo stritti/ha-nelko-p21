@@ -1,0 +1,18 @@
+{
+  "entity": {
+    "button": {
+      "refresh": { "default": "mdi:refresh" },
+      "self_test": { "default": "mdi:printer-check" }
+    },
+    "select": { "auto_power_off": { "default": "mdi:power-sleep" } },
+    "sensor": {
+      "label": { "default": "mdi:label-outline" },
+      "status": { "default": "mdi:printer" }
+    },
+    "switch": { "beep": { "default": "mdi:volume-high" } }
+  },
+  "services": {
+    "print_image": { "service": "mdi:image" },
+    "print_text": { "service": "mdi:label" }
+  }
+}

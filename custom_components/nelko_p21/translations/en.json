@@ -1,0 +1,276 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "description": "Switch the printer on and disconnect it from the phone app.",
+        "data": {
+          "address": "Printer or Bluetooth address"
+        }
+      },
+      "confirm": {
+        "description": "Set up {name} ({address})? The printer must be switched on."
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not connect. Switch the printer on, bring it closer and disconnect it from the phone app. Details are in the log.",
+      "no_route": "No Bluetooth hardware can connect to this printer. You need an adapter on the Home Assistant host or an ESPHome proxy with active connections in range. Shelly proxies only receive.",
+      "invalid_address": "Enter an address like AA:BB:CC:DD:EE:FF."
+    },
+    "abort": {
+      "already_configured": "This printer is already set up.",
+      "already_in_progress": "Setup is already in progress."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "connection": "Connection",
+          "poll_minutes": "Query interval",
+          "label_width": "Label width without tag",
+          "label_length": "Label length without tag"
+        },
+        "data_description": {
+          "poll_minutes": "0 only reads the state when printing or on request. The printer beeps on every connection.",
+          "label_width": "Used for rolls the printer cannot identify."
+        }
+      }
+    }
+  },
+  "selector": {
+    "connection": {
+      "options": {
+        "auto": "Automatic",
+        "ble": "Bluetooth LE",
+        "classic": "Bluetooth Classic"
+      }
+    },
+    "align": {
+      "options": {
+        "left": "Left",
+        "center": "Center",
+        "right": "Right"
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "charging": {
+        "name": "Charging"
+      }
+    },
+    "button": {
+      "refresh": {
+        "name": "Refresh"
+      },
+      "self_test": {
+        "name": "Print test page"
+      }
+    },
+    "image": {
+      "preview": {
+        "name": "Last label"
+      }
+    },
+    "select": {
+      "auto_power_off": {
+        "name": "Auto power-off",
+        "state": {
+          "min_0": "Never",
+          "min_15": "15 minutes",
+          "min_30": "30 minutes",
+          "min_60": "60 minutes"
+        }
+      }
+    },
+    "sensor": {
+      "battery": {
+        "name": "Battery"
+      },
+      "status": {
+        "name": "Status",
+        "state": {
+          "ready": "Ready",
+          "lid_open": "Lid open",
+          "feeding": "Feeding",
+          "paper_error": "Paper error",
+          "no_paper": "No paper",
+          "paused": "Paused",
+          "busy": "Busy",
+          "out_of_paper": "Out of paper",
+          "low_battery": "Low battery",
+          "overheated": "Overheated",
+          "no_power": "No power",
+          "unknown": "Unknown"
+        }
+      },
+      "label": {
+        "name": "Label roll"
+      }
+    },
+    "switch": {
+      "beep": {
+        "name": "Beep"
+      }
+    }
+  },
+  "exceptions": {
+    "communication_failed": {
+      "message": "Communication with the printer failed: {error}"
+    },
+    "label_size_unknown": {
+      "message": "The roll has no readable tag. Set the label size in the action or in the options."
+    },
+    "text_too_long": {
+      "message": "The text does not fit on the label."
+    },
+    "qr_too_long": {
+      "message": "The QR code content is too long for this label."
+    },
+    "invalid_image": {
+      "message": "The image could not be read."
+    },
+    "nothing_to_print": {
+      "message": "Enter a text or QR code content."
+    },
+    "printer_not_found": {
+      "message": "No matching printer is set up."
+    },
+    "printer_ambiguous": {
+      "message": "Several printers are set up. Choose one."
+    },
+    "path_not_allowed": {
+      "message": "Home Assistant may not read {path}. Add the folder to allowlist_external_dirs."
+    },
+    "file_not_readable": {
+      "message": "The file {path} could not be read."
+    },
+    "status_ready": {
+      "message": "The printer cannot print. Status: Ready"
+    },
+    "status_lid_open": {
+      "message": "The printer cannot print. Status: Lid open"
+    },
+    "status_feeding": {
+      "message": "The printer cannot print. Status: Feeding"
+    },
+    "status_paper_error": {
+      "message": "The printer cannot print. Status: Paper error"
+    },
+    "status_no_paper": {
+      "message": "The printer cannot print. Status: No paper"
+    },
+    "status_paused": {
+      "message": "The printer cannot print. Status: Paused"
+    },
+    "status_busy": {
+      "message": "The printer cannot print. Status: Busy"
+    },
+    "status_out_of_paper": {
+      "message": "The printer cannot print. Status: Out of paper"
+    },
+    "status_low_battery": {
+      "message": "The printer cannot print. Status: Low battery"
+    },
+    "status_overheated": {
+      "message": "The printer cannot print. Status: Overheated"
+    },
+    "status_no_power": {
+      "message": "The printer cannot print. Status: No power"
+    },
+    "status_unknown": {
+      "message": "The printer cannot print. Status: Unknown"
+    }
+  },
+  "services": {
+    "print_text": {
+      "name": "Print text",
+      "description": "Prints text, a QR code or both.",
+      "fields": {
+        "device_id": {
+          "name": "Printer",
+          "description": "Only needed with more than one printer."
+        },
+        "copies": {
+          "name": "Copies",
+          "description": "Number of labels."
+        },
+        "density": {
+          "name": "Darkness",
+          "description": "Print darkness from 1 to 15."
+        },
+        "label_width": {
+          "name": "Label width",
+          "description": "Overrides the size read from the roll. Use together with the length."
+        },
+        "label_length": {
+          "name": "Label length",
+          "description": "Overrides the size read from the roll. Use together with the width."
+        },
+        "preview": {
+          "name": "Preview only",
+          "description": "Updates the preview entity without printing."
+        },
+        "text": {
+          "name": "Text",
+          "description": "Text to print. The size adapts to the label."
+        },
+        "qr_code": {
+          "name": "QR code",
+          "description": "Content of a QR code, printed left of the text."
+        },
+        "font_size": {
+          "name": "Font size",
+          "description": "In dots, 8 dots are 1 mm. Leave empty for the largest that fits."
+        },
+        "align": {
+          "name": "Alignment",
+          "description": "Alignment of the lines."
+        }
+      }
+    },
+    "print_image": {
+      "name": "Print image",
+      "description": "Prints an image, scaled to the label.",
+      "fields": {
+        "device_id": {
+          "name": "Printer",
+          "description": "Only needed with more than one printer."
+        },
+        "copies": {
+          "name": "Copies",
+          "description": "Number of labels."
+        },
+        "density": {
+          "name": "Darkness",
+          "description": "Print darkness from 1 to 15."
+        },
+        "label_width": {
+          "name": "Label width",
+          "description": "Overrides the size read from the roll. Use together with the length."
+        },
+        "label_length": {
+          "name": "Label length",
+          "description": "Overrides the size read from the roll. Use together with the width."
+        },
+        "preview": {
+          "name": "Preview only",
+          "description": "Updates the preview entity without printing."
+        },
+        "image_entity": {
+          "name": "Image or camera",
+          "description": "Entity that provides the image."
+        },
+        "file_path": {
+          "name": "File",
+          "description": "Path of an image on the Home Assistant host, instead of an entity."
+        },
+        "dither": {
+          "name": "Halftones",
+          "description": "Turn off for line art and logos."
+        }
+      }
+    }
+  }
+}

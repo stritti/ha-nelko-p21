@@ -1,0 +1,276 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "description": "Drucker einschalten und von der Handy-App trennen.",
+        "data": {
+          "address": "Drucker oder Bluetooth-Adresse"
+        }
+      },
+      "confirm": {
+        "description": "{name} ({address}) einrichten? Der Drucker muss eingeschaltet sein."
+      }
+    },
+    "error": {
+      "cannot_connect": "Keine Verbindung möglich. Drucker einschalten, näher heranbringen und von der Handy-App trennen. Details stehen im Protokoll.",
+      "no_route": "Keine Bluetooth-Hardware kann sich mit dem Drucker verbinden. Nötig ist ein Adapter am Home-Assistant-Rechner oder ein ESPHome-Proxy mit aktiven Verbindungen in Reichweite. Shelly-Proxys können nur empfangen.",
+      "invalid_address": "Bitte eine Adresse wie AA:BB:CC:DD:EE:FF eingeben."
+    },
+    "abort": {
+      "already_configured": "Dieser Drucker ist bereits eingerichtet.",
+      "already_in_progress": "Die Einrichtung läuft bereits."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "connection": "Verbindung",
+          "poll_minutes": "Abfrageintervall",
+          "label_width": "Etikettenbreite ohne Chip",
+          "label_length": "Etikettenlänge ohne Chip"
+        },
+        "data_description": {
+          "poll_minutes": "0 liest den Zustand nur beim Drucken oder auf Knopfdruck. Der Drucker piept bei jeder Verbindung.",
+          "label_width": "Gilt für Rollen, die der Drucker nicht erkennt."
+        }
+      }
+    }
+  },
+  "selector": {
+    "connection": {
+      "options": {
+        "auto": "Automatisch",
+        "ble": "Bluetooth LE",
+        "classic": "Bluetooth Classic"
+      }
+    },
+    "align": {
+      "options": {
+        "left": "Links",
+        "center": "Zentriert",
+        "right": "Rechts"
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "charging": {
+        "name": "Lädt"
+      }
+    },
+    "button": {
+      "refresh": {
+        "name": "Aktualisieren"
+      },
+      "self_test": {
+        "name": "Testseite drucken"
+      }
+    },
+    "image": {
+      "preview": {
+        "name": "Letztes Etikett"
+      }
+    },
+    "select": {
+      "auto_power_off": {
+        "name": "Automatisch ausschalten",
+        "state": {
+          "min_0": "Nie",
+          "min_15": "15 Minuten",
+          "min_30": "30 Minuten",
+          "min_60": "60 Minuten"
+        }
+      }
+    },
+    "sensor": {
+      "battery": {
+        "name": "Akku"
+      },
+      "status": {
+        "name": "Status",
+        "state": {
+          "ready": "Bereit",
+          "lid_open": "Deckel offen",
+          "feeding": "Papiervorschub",
+          "paper_error": "Papierfehler",
+          "no_paper": "Kein Papier eingelegt",
+          "paused": "Pausiert",
+          "busy": "Beschäftigt",
+          "out_of_paper": "Papier leer",
+          "low_battery": "Akku schwach",
+          "overheated": "Überhitzt",
+          "no_power": "Keine Energie",
+          "unknown": "Unbekannt"
+        }
+      },
+      "label": {
+        "name": "Etikettenrolle"
+      }
+    },
+    "switch": {
+      "beep": {
+        "name": "Signalton"
+      }
+    }
+  },
+  "exceptions": {
+    "communication_failed": {
+      "message": "Kommunikation mit dem Drucker fehlgeschlagen: {error}"
+    },
+    "label_size_unknown": {
+      "message": "Die Rolle hat keinen lesbaren Chip. Bitte die Etikettengröße in der Aktion oder in den Optionen angeben."
+    },
+    "text_too_long": {
+      "message": "Der Text passt nicht auf das Etikett."
+    },
+    "qr_too_long": {
+      "message": "Der Inhalt des QR-Codes ist zu lang für dieses Etikett."
+    },
+    "invalid_image": {
+      "message": "Das Bild konnte nicht gelesen werden."
+    },
+    "nothing_to_print": {
+      "message": "Bitte Text oder QR-Code-Inhalt angeben."
+    },
+    "printer_not_found": {
+      "message": "Kein passender Drucker eingerichtet."
+    },
+    "printer_ambiguous": {
+      "message": "Mehrere Drucker sind eingerichtet. Bitte einen auswählen."
+    },
+    "path_not_allowed": {
+      "message": "Home Assistant darf {path} nicht lesen. Ordner in allowlist_external_dirs eintragen."
+    },
+    "file_not_readable": {
+      "message": "Die Datei {path} konnte nicht gelesen werden."
+    },
+    "status_ready": {
+      "message": "Der Drucker kann nicht drucken. Status: Bereit"
+    },
+    "status_lid_open": {
+      "message": "Der Drucker kann nicht drucken. Status: Deckel offen"
+    },
+    "status_feeding": {
+      "message": "Der Drucker kann nicht drucken. Status: Papiervorschub"
+    },
+    "status_paper_error": {
+      "message": "Der Drucker kann nicht drucken. Status: Papierfehler"
+    },
+    "status_no_paper": {
+      "message": "Der Drucker kann nicht drucken. Status: Kein Papier eingelegt"
+    },
+    "status_paused": {
+      "message": "Der Drucker kann nicht drucken. Status: Pausiert"
+    },
+    "status_busy": {
+      "message": "Der Drucker kann nicht drucken. Status: Beschäftigt"
+    },
+    "status_out_of_paper": {
+      "message": "Der Drucker kann nicht drucken. Status: Papier leer"
+    },
+    "status_low_battery": {
+      "message": "Der Drucker kann nicht drucken. Status: Akku schwach"
+    },
+    "status_overheated": {
+      "message": "Der Drucker kann nicht drucken. Status: Überhitzt"
+    },
+    "status_no_power": {
+      "message": "Der Drucker kann nicht drucken. Status: Keine Energie"
+    },
+    "status_unknown": {
+      "message": "Der Drucker kann nicht drucken. Status: Unbekannt"
+    }
+  },
+  "services": {
+    "print_text": {
+      "name": "Text drucken",
+      "description": "Druckt Text, einen QR-Code oder beides.",
+      "fields": {
+        "device_id": {
+          "name": "Drucker",
+          "description": "Nur bei mehreren Druckern nötig."
+        },
+        "copies": {
+          "name": "Anzahl",
+          "description": "Anzahl der Etiketten."
+        },
+        "density": {
+          "name": "Schwärzung",
+          "description": "Druckstärke von 1 bis 15."
+        },
+        "label_width": {
+          "name": "Etikettenbreite",
+          "description": "Ersetzt die von der Rolle gelesene Größe. Nur zusammen mit der Länge."
+        },
+        "label_length": {
+          "name": "Etikettenlänge",
+          "description": "Ersetzt die von der Rolle gelesene Größe. Nur zusammen mit der Breite."
+        },
+        "preview": {
+          "name": "Nur Vorschau",
+          "description": "Aktualisiert die Vorschau-Entität, ohne zu drucken."
+        },
+        "text": {
+          "name": "Text",
+          "description": "Zu druckender Text. Die Größe passt sich dem Etikett an."
+        },
+        "qr_code": {
+          "name": "QR-Code",
+          "description": "Inhalt eines QR-Codes, der links vom Text steht."
+        },
+        "font_size": {
+          "name": "Schriftgröße",
+          "description": "In Punkten, 8 Punkte sind 1 mm. Leer lassen für die größte passende."
+        },
+        "align": {
+          "name": "Ausrichtung",
+          "description": "Ausrichtung der Zeilen."
+        }
+      }
+    },
+    "print_image": {
+      "name": "Bild drucken",
+      "description": "Druckt ein Bild, angepasst an das Etikett.",
+      "fields": {
+        "device_id": {
+          "name": "Drucker",
+          "description": "Nur bei mehreren Druckern nötig."
+        },
+        "copies": {
+          "name": "Anzahl",
+          "description": "Anzahl der Etiketten."
+        },
+        "density": {
+          "name": "Schwärzung",
+          "description": "Druckstärke von 1 bis 15."
+        },
+        "label_width": {
+          "name": "Etikettenbreite",
+          "description": "Ersetzt die von der Rolle gelesene Größe. Nur zusammen mit der Länge."
+        },
+        "label_length": {
+          "name": "Etikettenlänge",
+          "description": "Ersetzt die von der Rolle gelesene Größe. Nur zusammen mit der Breite."
+        },
+        "preview": {
+          "name": "Nur Vorschau",
+          "description": "Aktualisiert die Vorschau-Entität, ohne zu drucken."
+        },
+        "image_entity": {
+          "name": "Bild oder Kamera",
+          "description": "Entität, die das Bild liefert."
+        },
+        "file_path": {
+          "name": "Datei",
+          "description": "Pfad eines Bildes auf dem Home-Assistant-Rechner, statt einer Entität."
+        },
+        "dither": {
+          "name": "Graustufen rastern",
+          "description": "Für Strichzeichnungen und Logos ausschalten."
+        }
+      }
+    }
+  }
+}

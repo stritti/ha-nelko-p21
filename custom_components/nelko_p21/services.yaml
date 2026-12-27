@@ -1,0 +1,63 @@
+print_text:
+  fields:
+    device_id: &device
+      selector:
+        device:
+          integration: nelko_p21
+    text:
+      example: "Schrauben M4 × 20"
+      selector:
+        text:
+          multiline: true
+    qr_code:
+      example: "https://www.home-assistant.io"
+      selector:
+        text:
+    font_size:
+      selector:
+        number: { min: 8, max: 96, mode: box }
+    align:
+      default: center
+      selector:
+        select:
+          translation_key: align
+          options: [left, center, right]
+    copies: &copies
+      default: 1
+      selector:
+        number: { min: 1, max: 50, mode: box }
+    density: &density
+      default: 15
+      selector:
+        number: { min: 1, max: 15 }
+    label_width: &label_width
+      selector:
+        number: { min: 6, max: 16, mode: box, unit_of_measurement: mm }
+    label_length: &label_length
+      selector:
+        number: { min: 10, max: 150, mode: box, unit_of_measurement: mm }
+    preview: &preview
+      default: false
+      selector:
+        boolean:
+
+print_image:
+  fields:
+    device_id: *device
+    image_entity:
+      selector:
+        entity:
+          domain: [image, camera]
+    file_path:
+      example: /config/www/label.png
+      selector:
+        text:
+    dither:
+      default: true
+      selector:
+        boolean:
+    copies: *copies
+    density: *density
+    label_width: *label_width
+    label_length: *label_length
+    preview: *preview
