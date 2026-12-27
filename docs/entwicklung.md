@@ -1,0 +1,33 @@
+# Entwicklung
+
+```bash
+pip install -r requirements_test.txt
+pytest          # Tests mit simuliertem Drucker
+ruff check .
+
+npm ci
+npm run docs:dev   # diese Seiten lokal
+```
+
+## Versionen
+
+[Release Please](https://github.com/googleapis/release-please) sammelt die Änderungen auf `main` in
+einem Release-PR. Wird er gemergt, entstehen Tag, GitHub-Release und `CHANGELOG.md`, und die Version
+in `manifest.json` steigt. Dafür folgen Commits den
+[Conventional Commits](https://www.conventionalcommits.org/de/):
+
+| Präfix | Wirkung vor 1.0 |
+|---|---|
+| `fix:` | 0.1.0 wird 0.1.1 |
+| `feat:` | 0.1.0 wird 0.2.0 |
+| `feat!:` | 0.1.0 wird 0.2.0, als inkompatibel markiert |
+| `docs:`, `chore:`, `ci:` | kein Release |
+
+GitHub startet für den Release-PR keine Prüfungen, weil er mit dem Standard-Token entsteht. Die
+Änderungen darin sind auf `main` bereits geprüft.
+
+## Protokoll
+
+Das Druckerprotokoll ist im Projekt
+[nelko-p21-print](https://github.com/merlinschumacher/nelko-p21-print) beschrieben. Protokoll und
+Teile des Codes stammen von dort. Die Integration steht deshalb unter derselben Lizenz, AGPL-3.0.
