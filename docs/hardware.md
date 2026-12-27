@@ -1,55 +1,54 @@
-# Hardware-Empfehlung
+# Recommended hardware
 
-Der Drucker braucht eine Gegenstelle, die sich mit ihm **verbinden** kann. Nur Daten zu empfangen
-reicht nicht. Entscheidend ist außerdem, dass sie nah am Drucker steht.
+The printer needs a counterpart that can **connect** to it. Receiving data is not enough. It also has
+to be close to the printer.
 
-| Situation | Empfehlung |
+| Situation | Recommendation |
 |---|---|
-| Netzwerkkabel am Standort vorhanden | [ESPHome-Proxy mit Ethernet](#proxy-mit-ethernet) |
-| Nur WLAN am Standort | [ESP32 als WLAN-Proxy](#proxy-mit-wlan) |
-| Drucker steht neben dem Home-Assistant-Rechner | [USB-Adapter](#usb-adapter) |
-| Home Assistant läuft in einer virtuellen Maschine | Proxy, denn durchgereichte USB-Adapter machen oft Probleme |
+| Network cable available near the printer | [ESPHome proxy with Ethernet](#ethernet-proxy) |
+| Only Wi-Fi near the printer | [ESP32 as a Wi-Fi proxy](#wi-fi-proxy) |
+| Printer is next to the Home Assistant host | [USB adapter](#usb-adapter) |
+| Home Assistant runs in a virtual machine | Proxy, because USB pass-through often causes problems |
 
 ::: info
-Die Empfehlungen folgen den Angaben von
-[Home Assistant](https://www.home-assistant.io/connectivity/bluetooth/) und
-[ESPHome](https://esphome.io/components/bluetooth_proxy/), Stand Dezember 2026. Mit einem echten
-Nelko P21 ist noch keines der Geräte geprüft.
+These recommendations follow the information from
+[Home Assistant](https://www.home-assistant.io/connectivity/bluetooth/) and
+[ESPHome](https://esphome.io/components/bluetooth_proxy/) as of December 2026. None of the devices has
+been verified with a real Nelko P21 yet.
 :::
 
-## Proxy mit Ethernet
+## Ethernet proxy
 
-**Olimex ESP32-POE-ISO-EA**: Die Entwickler von Home Assistant testen selbst mit diesem Gerät. Das
-Kabel hält den Funk für Bluetooth frei, die Antenne ist extern. Mit PoE genügt ein einziges Kabel.
-Nimm nicht die Variante **WROVER-EA**, die fertige ESPHome-Firmware passt nicht dazu.
+**Olimex ESP32-POE-ISO-EA**: The Home Assistant developers test with this device themselves. The cable
+keeps the radio free for Bluetooth, and the antenna is external. With PoE, a single cable is enough.
+Do not pick the **WROVER-EA** variant, the ready-made ESPHome firmware does not fit it.
 
-Ebenfalls mit fertiger ESPHome-Firmware: GL.iNet GL-S10, LilyGO T-ETH-POE und Wireless-Tag
+Ready-made ESPHome firmware also exists for the GL.iNet GL-S10, LilyGO T-ETH-POE and Wireless-Tag
 WT32-ETH01.
 
-Ohne Aufspielen von Firmware kommt der **Home Assistant Connect AUX-2** aus (59 €, Ethernet mit PoE
-oder WLAN). Ob er Verbindungen aufbaut oder nur empfängt, geben die Produktseiten nicht ausdrücklich
-an. Kläre das vor dem Kauf.
+The **Home Assistant Connect AUX-2** works without flashing firmware (€59, Ethernet with PoE or
+Wi-Fi). Its product pages do not state explicitly whether it can make connections or only receives.
+Clarify this before you buy one.
 
-## Proxy mit WLAN
+## Wi-Fi proxy
 
-Ein einfaches ESP32-Board mit USB-Netzteil ist der günstigste Einstieg und für einen gelegentlich
-genutzten Drucker ausreichend. Es gibt fertige Firmware für ESP32, ESP32-S3, ESP32-C3 und ESP32-C6.
+A simple ESP32 board with a USB power supply is the cheapest way to start and sufficient for a printer
+you use occasionally. Ready-made firmware exists for the ESP32, ESP32-S3, ESP32-C3 and ESP32-C6.
 
-::: warning Nicht mit dem ESP8266 verwechseln
-Der ESP8266 (z. B. D1 mini, NodeMCU v2) und der ESP32-S2 haben kein Bluetooth.
+::: warning Do not confuse it with the ESP8266
+The ESP8266 (for example D1 mini or NodeMCU v2) and the ESP32-S2 have no Bluetooth.
 :::
 
-## Proxy einrichten
+## Setting up a proxy
 
-1. Den Proxy per USB an einen Computer anschließen.
-2. In Chrome oder Edge die [fertigen ESPHome-Projekte](https://esphome.io/projects/?type=bluetooth)
-   öffnen, das Gerät wählen und die Firmware installieren.
-3. Den Proxy nahe am Drucker aufstellen und mit Strom und Netzwerk verbinden.
-4. In Home Assistant unter **Einstellungen > Geräte & Dienste** das gefundene ESPHome-Gerät
-   hinzufügen.
-5. Den [Drucker einrichten](./installation#drucker-einrichten).
+1. Connect the proxy to a computer by USB.
+2. Open the [ready-made ESPHome projects](https://esphome.io/projects/?type=bluetooth) in Chrome or
+   Edge, choose the device and install the firmware.
+3. Place the proxy close to the printer and connect it to power and the network.
+4. In Home Assistant, go to **Settings > Devices & services** and add the discovered ESPHome device.
+5. [Set up the printer](./installation#setting-up-the-printer).
 
-Die fertige Firmware erlaubt Verbindungen bereits. In einer eigenen Konfiguration gehört dazu:
+The ready-made firmware already allows connections. Your own configuration needs:
 
 ```yaml
 esp32_ble_tracker:
@@ -58,24 +57,22 @@ bluetooth_proxy:
   active: true
 ```
 
-## USB-Adapter
+## USB adapter
 
-Gut geeignet sind Adapter mit dem Chipsatz **CSR8510A10**, zum Beispiel der **Feasycom FSC-BP119**
-mit externer Antenne. Sie verbinden sich laut Home Assistant am schnellsten und brauchen keine
-zusätzlichen Treiber. Namenlose Nachbauten mit der Aufschrift „CSR 4.0“ sind dagegen als nicht
-unterstützt gelistet.
+Adapters with the **CSR8510A10** chipset are a good choice, for example the **Feasycom FSC-BP119** with
+an external antenna. According to Home Assistant, they connect fastest and need no additional drivers.
+Unbranded clones labelled "CSR 4.0", however, are listed as unsupported.
 
-Adapter mit Realtek RTL8761BU, etwa ASUS USB-BT500 oder Plugable USB-BT5, funktionieren ebenfalls.
-Der Verbindungsaufbau kann aber 30 Sekunden oder länger dauern, und nach einem Fehler muss man sie
-eventuell neu einstecken.
+Adapters with a Realtek RTL8761BU, such as the ASUS USB-BT500 or Plugable USB-BT5, work as well. But
+connecting can take 30 seconds or longer, and after a failure you may have to unplug them and plug
+them in again.
 
-Stecke den Adapter über ein kurzes, geschirmtes Verlängerungskabel in einen USB-2.0-Anschluss. USB
-3.0 stört Bluetooth.
+Use a short, shielded extension cable and a USB 2.0 port. USB 3.0 interferes with Bluetooth.
 
-## Nicht geeignet
+## Not suitable
 
-| Gerät | Grund |
+| Device | Reason |
 |---|---|
-| Shelly (ab Gen2) als Proxy | empfängt nur, baut keine Verbindungen auf |
-| SMLIGHT SLZB-U als Proxy | empfängt nur, baut keine Verbindungen auf |
-| tp-link UB400 und UB500 | von Home Assistant als nicht unterstützt gelistet |
+| Shelly (Gen2 or newer) as a proxy | only receives, makes no connections |
+| SMLIGHT SLZB-U as a proxy | only receives, makes no connections |
+| tp-link UB400 and UB500 | listed as unsupported by Home Assistant |

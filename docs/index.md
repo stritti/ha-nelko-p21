@@ -2,23 +2,23 @@
 layout: home
 hero:
   name: Nelko P21
-  text: Etiketten aus Home Assistant drucken
-  tagline: Texte, QR-Codes und Bilder, lokal über Bluetooth und ohne Hersteller-App
+  text: Print labels from Home Assistant
+  tagline: Text, QR codes and images, locally over Bluetooth and without the vendor app
   image:
-    src: /etikett-qr.png
-    alt: Etikett mit QR-Code und der Aufschrift Erdbeermarmelade
+    src: /label-qr-en.png
+    alt: Label with a QR code and the text Strawberry jam
   actions:
     - theme: brand
-      text: Installieren
+      text: Install
       link: /installation
     - theme: alt
-      text: Passt meine Hardware?
-      link: /voraussetzungen
+      text: Will my hardware work?
+      link: /requirements
 features:
-  - title: Als Aktion nutzbar
-    details: Drucken aus Automationen, Skripten und Dashboards. Vorlagen füllen das Etikett mit aktuellen Werten.
-  - title: Passt sich der Rolle an
-    details: Der Drucker liest den Chip der Rolle. Größe und Schriftgröße ergeben sich daraus von selbst.
-  - title: Vorschau ohne Papier
-    details: Jedes Etikett lässt sich vor dem Druck als Bild in Home Assistant ansehen.
+  - title: Available as actions
+    details: Print from automations, scripts and dashboards. Templates fill the label with current values.
+  - title: Adapts to the roll
+    details: The printer reads the tag of the roll. Label size and font size follow from it.
+  - title: Preview without paper
+    details: Look at every label as an image in Home Assistant before you print it.
 ---

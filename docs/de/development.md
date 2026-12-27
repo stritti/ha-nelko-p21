@@ -9,6 +9,12 @@ npm ci
 npm run docs:dev   # diese Seiten lokal
 ```
 
+## Sprachen
+
+Die Dokumentation gibt es auf Englisch (`docs/`) und Deutsch (`docs/de/`) mit gleichen Dateinamen. Die
+Texte in Home Assistant stehen in `custom_components/nelko_p21/translations/`. Ändere immer beide
+Sprachen zusammen.
+
 ## Versionen
 
 [Release Please](https://github.com/googleapis/release-please) sammelt die Änderungen auf `main` in

@@ -2,7 +2,7 @@
 
 ## Text und QR-Code
 
-![Etikett mit der Aufschrift Schrauben M4 × 20](/etikett-text.png)
+![Etikett mit der Aufschrift Schrauben M4 × 20](/label-text-de.png)
 
 ```yaml
 action: nelko_p21.print_text
@@ -12,7 +12,7 @@ data:
 
 Mit `qr_code` steht links vom Text ein QR-Code. Ohne `text` wird er allein gedruckt.
 
-![Etikett mit QR-Code und zwei Zeilen Text](/etikett-qr.png)
+![Etikett mit QR-Code und zwei Zeilen Text](/label-qr-de.png)
 
 ```yaml
 action: nelko_p21.print_text
