@@ -24,17 +24,16 @@ ihn nicht.
 
 ## Installation
 
-Voraussetzung ist ein eingerichtetes [HACS](https://hacs.xyz).
+1. Repository im Marketplace von Home Assistant öffnen und **Installieren** wählen:
 
-1. Repository in HACS öffnen, **Herunterladen** wählen und Home Assistant neu starten:
-
-   [![In HACS öffnen](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=stritti&repository=ha-nelko-p21&category=integration)
+   [![Im Marketplace öffnen](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=stritti&repository=ha-nelko-p21&category=integration)
 
 2. Drucker einschalten, vom Handy trennen und die Integration einrichten:
 
    [![Integration einrichten](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=nelko_p21)
 
-Die Installation von Hand und Hinweise zum Koppeln stehen in der
+Der Marketplace gehört seit Version 2026.11 zu Home Assistant und ersetzt HACS. Die Installation mit
+2026.10, die Installation von Hand und Hinweise zum Koppeln stehen in der
 [Dokumentation](https://stritti.github.io/ha-nelko-p21/installation).
 
 ## Drucken
