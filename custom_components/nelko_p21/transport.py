@@ -57,14 +57,14 @@ class BleTransport(Transport):
                 BleakClientWithServiceCache, device, device.name or device.address
             )
         except (BleakError, TimeoutError) as err:
-            raise P21ConnectionError(f"Bluetooth LE: {err or type(err).__name__}") from err
+            raise P21ConnectionError(f"Bluetooth LE: {str(err) or type(err).__name__}") from err
         transport = cls(client)
         try:
             await client.start_notify(UUID_NOTIFY, transport._on_notify)
             await client.start_notify(UUID_CREDITS, lambda _char, _data: None)
         except (BleakError, TimeoutError) as err:
             await transport.close()
-            raise P21ConnectionError(f"Bluetooth LE: {err or type(err).__name__}") from err
+            raise P21ConnectionError(f"Bluetooth LE: {str(err) or type(err).__name__}") from err
         except BaseException:
             await transport.close()
             raise
@@ -82,7 +82,7 @@ class BleTransport(Transport):
                 )
                 await asyncio.sleep(BLE_CHUNK_DELAY)
         except (BleakError, TimeoutError) as err:
-            raise P21ConnectionError(f"Bluetooth LE: {err or type(err).__name__}") from err
+            raise P21ConnectionError(f"Bluetooth LE: {str(err) or type(err).__name__}") from err
 
     async def read(self, timeout: float) -> bytes:
         """Return the next notification."""

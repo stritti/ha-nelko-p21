@@ -12,6 +12,7 @@ from custom_components.nelko_p21.transport import NoRouteError
 from homeassistant.config_entries import SOURCE_BLUETOOTH, SOURCE_USER
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import device_registry as dr
 
 from .conftest import ADDRESS
 
@@ -71,6 +72,34 @@ async def test_paper_runs_out_while_printing(hass, entry, printer):
         await _call(hass, "print_text", text="Test")
     assert err.value.translation_key == "status_out_of_paper"
     assert len(printer.jobs) == 1
+    assert hass.states.get("sensor.nelko_p21_status").state == "out_of_paper"
+
+
+async def test_fault_during_self_test_updates_status(hass, entry, printer):
+    await _press(hass, "button", "press", "button.nelko_p21_refresh")
+    printer.status_after_job = [0x01]
+    with pytest.raises(HomeAssistantError):
+        await _press(hass, "button", "press", "button.nelko_p21_print_test_page")
+    assert hass.states.get("sensor.nelko_p21_status").state == "lid_open"
+
+
+async def test_versions_reach_the_device_and_survive_a_reload(hass, entry, printer):
+    def versions():
+        [device] = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+        return device.sw_version, device.hw_version
+
+    assert versions() == (None, None)
+    await _press(hass, "button", "press", "button.nelko_p21_refresh")
+    assert versions() == ("4.2.4", "0.0.3")
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert versions() == ("4.2.4", "0.0.3")
+
+
+async def test_own_label_size_keeps_the_gap_of_the_roll(hass, entry, printer):
+    printer.roll = bytes.fromhex("0c0122030003010312152811") + bytes([14])
+    await _call(hass, "print_text", text="Test", label_width=12, label_length=30)
+    assert printer.jobs[0][:3] == (b"12", b"30", b"3")
 
 
 async def test_roll_without_tag(hass, entry, printer):
