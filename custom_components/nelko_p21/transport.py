@@ -6,6 +6,8 @@ through proxies that can hold connections, such as ESPHome.
 """
 
 import asyncio
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager, contextmanager
 import errno
 import logging
 import socket
@@ -20,7 +22,7 @@ from homeassistant.components import bluetooth
 from homeassistant.core import HomeAssistant
 
 from .const import CONNECTION_AUTO, CONNECTION_BLE, CONNECTION_CLASSIC
-from .protocol import P21ConnectionError, P21Error, Transport
+from .protocol import P21Client, P21ConnectionError, P21Error, Transport
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -41,6 +43,29 @@ class NoRouteError(P21ConnectionError):
     """Home Assistant has no Bluetooth hardware that can reach the printer."""
 
 
+# Errors of a socket on a host without Bluetooth Classic.
+NO_CLASSIC_ERRORS = (errno.EAFNOSUPPORT, errno.EPROTONOSUPPORT, errno.ENODEV)
+
+
+@contextmanager
+def _ble_errors() -> Iterator[None]:
+    """Turn errors of the Bluetooth LE stack into connection errors."""
+    try:
+        yield
+    except (BleakError, TimeoutError) as err:
+        raise P21ConnectionError(f"Bluetooth LE: {str(err) or type(err).__name__}") from err
+
+
+@contextmanager
+def _classic_errors() -> Iterator[None]:
+    """Turn socket errors into connection errors."""
+    try:
+        yield
+    except OSError as err:
+        error = NoRouteError if err.errno in NO_CLASSIC_ERRORS else P21ConnectionError
+        raise error(f"Bluetooth Classic: {err}") from err
+
+
 class BleTransport(Transport):
     """Connection over Bluetooth LE."""
 
@@ -52,22 +77,17 @@ class BleTransport(Transport):
     @classmethod
     async def connect(cls, device: BLEDevice) -> BleTransport:
         """Connect and subscribe to replies."""
-        try:
+        with _ble_errors():
             client = await establish_connection(
                 BleakClientWithServiceCache, device, device.name or device.address
             )
-        except (BleakError, TimeoutError) as err:
-            raise P21ConnectionError(f"Bluetooth LE: {str(err) or type(err).__name__}") from err
-        transport = cls(client)
-        try:
-            await client.start_notify(UUID_NOTIFY, transport._on_notify)
-            await client.start_notify(UUID_CREDITS, lambda _char, _data: None)
-        except (BleakError, TimeoutError) as err:
-            await transport.close()
-            raise P21ConnectionError(f"Bluetooth LE: {str(err) or type(err).__name__}") from err
-        except BaseException:
-            await transport.close()
-            raise
+            transport = cls(client)
+            try:
+                await client.start_notify(UUID_NOTIFY, transport._on_notify)
+                await client.start_notify(UUID_CREDITS, lambda _char, _data: None)
+            except BaseException:
+                await transport.close()
+                raise
         return transport
 
     def _on_notify(self, _char: BleakGATTCharacteristic, data: bytearray) -> None:
@@ -75,14 +95,12 @@ class BleTransport(Transport):
 
     async def write(self, data: bytes) -> None:
         """Send bytes in paced chunks."""
-        try:
+        with _ble_errors():
             for start in range(0, len(data), BLE_CHUNK):
                 await self._client.write_gatt_char(
                     UUID_WRITE, data[start : start + BLE_CHUNK], response=False
                 )
                 await asyncio.sleep(BLE_CHUNK_DELAY)
-        except (BleakError, TimeoutError) as err:
-            raise P21ConnectionError(f"Bluetooth LE: {str(err) or type(err).__name__}") from err
 
     async def read(self, timeout: float) -> bytes:
         """Return the next notification."""
@@ -118,12 +136,8 @@ class ClassicTransport(Transport):
         """Open RFCOMM channel 1."""
         if not hasattr(socket, "AF_BLUETOOTH"):
             raise NoRouteError("Bluetooth Classic: not supported by this Python build")
-        try:
+        with _classic_errors():
             return cls(await asyncio.to_thread(cls._open, address))
-        except OSError as err:
-            if err.errno in (errno.EAFNOSUPPORT, errno.EPROTONOSUPPORT, errno.ENODEV):
-                raise NoRouteError(f"Bluetooth Classic: {err}") from err
-            raise P21ConnectionError(f"Bluetooth Classic: {err}") from err
 
     @staticmethod
     def _open(address: str) -> socket.socket:
@@ -143,10 +157,8 @@ class ClassicTransport(Transport):
             self._sock.settimeout(WRITE_TIMEOUT)
             self._sock.sendall(data)
 
-        try:
+        with _classic_errors():
             await asyncio.to_thread(_write)
-        except OSError as err:
-            raise P21ConnectionError(f"Bluetooth Classic: {err}") from err
 
     async def read(self, timeout: float) -> bytes:
         """Return the bytes received next."""
@@ -158,10 +170,8 @@ class ClassicTransport(Transport):
             except TimeoutError, BlockingIOError:
                 return None
 
-        try:
+        with _classic_errors():
             data = await asyncio.to_thread(_read)
-        except OSError as err:
-            raise P21ConnectionError(f"Bluetooth Classic: {err}") from err
         if data == b"":
             raise P21ConnectionError("Bluetooth Classic: the printer disconnected")
         return data or b""
@@ -185,31 +195,38 @@ def _is_seen_by_proxy(hass: HomeAssistant, address: str) -> bool:
     )
 
 
-async def async_connect(hass: HomeAssistant, address: str, connection: str) -> Transport:
-    """Connect to the printer.
+def _connection_order(hass: HomeAssistant, address: str, connection: str) -> list[str]:
+    """Return the ways to connect, best first.
 
     In automatic mode a printer that is best received by a proxy is contacted
     over LE first, any other over Classic. The remaining way is the fallback.
     """
-    if connection == CONNECTION_AUTO:
-        order = [CONNECTION_BLE]
-        if _has_local_adapter(hass):
-            position = 1 if _is_seen_by_proxy(hass, address) else 0
-            order.insert(position, CONNECTION_CLASSIC)
-    else:
-        order = [connection]
+    if connection != CONNECTION_AUTO:
+        return [connection]
+    if not _has_local_adapter(hass):
+        return [CONNECTION_BLE]
+    if _is_seen_by_proxy(hass, address):
+        return [CONNECTION_BLE, CONNECTION_CLASSIC]
+    return [CONNECTION_CLASSIC, CONNECTION_BLE]
 
+
+async def _connect_ble(hass: HomeAssistant, address: str) -> BleTransport:
+    device = bluetooth.async_ble_device_from_address(hass, address, connectable=True)
+    if device is None:
+        raise NoRouteError(
+            "Bluetooth LE: not in range of an adapter or proxy that supports connections"
+        )
+    return await BleTransport.connect(device)
+
+
+async def async_connect(hass: HomeAssistant, address: str, connection: str) -> Transport:
+    """Connect to the printer in the first way that works."""
     errors: list[P21Error] = []
-    for kind in order:
+    for kind in _connection_order(hass, address, connection):
         try:
             if kind == CONNECTION_CLASSIC:
                 return await ClassicTransport.connect(address)
-            device = bluetooth.async_ble_device_from_address(hass, address, connectable=True)
-            if device is None:
-                raise NoRouteError(
-                    "Bluetooth LE: not in range of an adapter or proxy that supports connections"
-                )
-            return await BleTransport.connect(device)
+            return await _connect_ble(hass, address)
         except P21ConnectionError as err:
             _LOGGER.debug("Connecting to %s failed: %s", address, err)
             errors.append(err)
@@ -218,3 +235,15 @@ async def async_connect(hass: HomeAssistant, address: str, connection: str) -> T
     if all(isinstance(err, NoRouteError) for err in errors):
         raise NoRouteError(message)
     raise P21ConnectionError(message)
+
+
+@asynccontextmanager
+async def async_client(
+    hass: HomeAssistant, address: str, connection: str = CONNECTION_AUTO
+) -> AsyncIterator[P21Client]:
+    """Provide a client and disconnect afterwards."""
+    transport = await async_connect(hass, address, connection)
+    try:
+        yield P21Client(transport)
+    finally:
+        await transport.close()

@@ -1,9 +1,11 @@
 """Transport tests."""
 
+import errno
 import socket
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from bleak.exc import BleakError
 from habluetooth import BaseHaRemoteScanner
 import pytest
 
@@ -96,10 +98,135 @@ async def test_receive_only_proxy_is_reported(hass):
         await module.async_connect(hass, ADDRESS, "auto")
 
 
-async def test_timeout_is_named_in_the_error():
-    device = SimpleNamespace(name="P21", address=ADDRESS)
+@pytest.fixture
+def ble_client():
+    client = MagicMock(is_connected=True)
+    client.start_notify = AsyncMock()
+    client.write_gatt_char = AsyncMock()
+    client.disconnect = AsyncMock()
+    with patch.object(module, "establish_connection", AsyncMock(return_value=client)):
+        yield client
+
+
+async def _connect_ble():
+    return await module.BleTransport.connect(SimpleNamespace(name="P21", address=ADDRESS))
+
+
+@pytest.mark.parametrize("error", [BleakError("gone"), TimeoutError()])
+async def test_ble_connection_fails(error):
     with (
-        patch.object(module, "establish_connection", AsyncMock(side_effect=TimeoutError())),
-        pytest.raises(P21ConnectionError, match="TimeoutError"),
+        patch.object(module, "establish_connection", AsyncMock(side_effect=error)),
+        pytest.raises(P21ConnectionError, match=r"Bluetooth LE: (gone|TimeoutError)"),
     ):
-        await module.BleTransport.connect(device)
+        await _connect_ble()
+
+
+async def test_ble_disconnects_when_subscribing_fails(ble_client):
+    ble_client.start_notify.side_effect = BleakError("no characteristic")
+    with pytest.raises(P21ConnectionError):
+        await _connect_ble()
+    ble_client.disconnect.assert_awaited_once()
+
+
+async def test_ble_connection_lost_while_writing(ble_client):
+    transport = await _connect_ble()
+    ble_client.write_gatt_char.side_effect = [None, BleakError("lost")]
+    with pytest.raises(P21ConnectionError, match="lost"):
+        await transport.write(bytes(60))
+
+
+async def test_ble_read_without_data(ble_client):
+    transport = await _connect_ble()
+    assert await transport.read(0) == b""
+    assert await transport.read(0.01) == b""
+    ble_client.is_connected = False
+    with pytest.raises(P21ConnectionError, match="disconnected"):
+        await transport.read(1)
+
+
+async def test_ble_error_while_disconnecting_is_ignored(ble_client):
+    transport = await _connect_ble()
+    ble_client.disconnect.side_effect = BleakError("already gone")
+    await transport.close()
+
+
+@pytest.fixture
+def classic_socket():
+    sock = MagicMock()
+    with (
+        patch.object(module.socket, "AF_BLUETOOTH", 31, create=True),
+        patch.object(module.socket, "BTPROTO_RFCOMM", 3, create=True),
+        patch.object(module.socket, "socket", return_value=sock),
+    ):
+        yield sock
+
+
+async def test_classic_connects_to_channel_1(classic_socket):
+    await module.ClassicTransport.connect(ADDRESS)
+    classic_socket.connect.assert_called_once_with((ADDRESS, 1))
+    classic_socket.close.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("code", "error"),
+    [(errno.EHOSTDOWN, P21ConnectionError), (errno.ENODEV, module.NoRouteError)],
+)
+async def test_classic_connection_fails(classic_socket, code, error):
+    classic_socket.connect.side_effect = OSError(code, "failed")
+    with pytest.raises(P21ConnectionError) as err:
+        await module.ClassicTransport.connect(ADDRESS)
+    assert type(err.value) is error
+    classic_socket.close.assert_called_once()
+
+
+async def test_classic_connection_lost(classic_socket):
+    transport = await module.ClassicTransport.connect(ADDRESS)
+    classic_socket.sendall.side_effect = BrokenPipeError(errno.EPIPE, "lost")
+    with pytest.raises(P21ConnectionError, match="lost"):
+        await transport.write(b"x")
+    classic_socket.recv.side_effect = ConnectionResetError(errno.ECONNRESET, "reset")
+    with pytest.raises(P21ConnectionError, match="reset"):
+        await transport.read(1)
+
+
+async def test_classic_without_support_in_python(monkeypatch):
+    monkeypatch.delattr(module.socket, "AF_BLUETOOTH", raising=False)
+    with pytest.raises(module.NoRouteError):
+        await module.ClassicTransport.connect(ADDRESS)
+
+
+async def test_second_way_is_used_when_the_first_fails(hass):
+    expected = object()
+    with (
+        _route(True, False, MagicMock()),
+        patch.object(
+            module.ClassicTransport, "connect", AsyncMock(side_effect=P21ConnectionError("x"))
+        ),
+        patch.object(module.BleTransport, "connect", AsyncMock(return_value=expected)),
+    ):
+        assert await module.async_connect(hass, ADDRESS, "auto") is expected
+
+
+async def test_chosen_way_has_no_fallback(hass):
+    ble = AsyncMock()
+    with (
+        _route(True, True, MagicMock()),
+        patch.object(
+            module.ClassicTransport, "connect", AsyncMock(side_effect=P21ConnectionError("x"))
+        ),
+        patch.object(module.BleTransport, "connect", ble),
+        pytest.raises(P21ConnectionError),
+    ):
+        await module.async_connect(hass, ADDRESS, "classic")
+    ble.assert_not_called()
+
+
+async def test_client_disconnects_after_an_error(hass):
+    transport = AsyncMock()
+    with (
+        patch.object(module, "async_connect", AsyncMock(return_value=transport)),
+        pytest.raises(RuntimeError),
+    ):
+        async with module.async_client(hass, ADDRESS):
+            raise RuntimeError
+    transport.close.assert_awaited_once()

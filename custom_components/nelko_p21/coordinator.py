@@ -3,7 +3,7 @@
 import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 import logging
 
@@ -34,7 +34,7 @@ from .protocol import (
     Status,
 )
 from .render import Rendered, RenderError
-from .transport import async_connect
+from .transport import async_client
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -42,6 +42,16 @@ type NelkoConfigEntry = ConfigEntry[NelkoCoordinator]
 type Renderer = Callable[[tuple[int, int]], Rendered]
 
 STOCK_LABEL = Label(14, 40)
+
+
+@dataclass(frozen=True, kw_only=True)
+class PrintOptions:
+    """How to print, independent of the content."""
+
+    size: tuple[int, int] | None = None
+    """Width and length in millimetres, or None for the loaded roll."""
+    density: int = 15
+    copies: int = 1
 
 
 def _with_status(state: PrinterState, status: Status) -> PrinterState:
@@ -71,15 +81,9 @@ class NelkoCoordinator(DataUpdateCoordinator[PrinterState | None]):
     @asynccontextmanager
     async def _client(self) -> AsyncIterator[P21Client]:
         async with self._lock:
-            transport = await async_connect(
-                self.hass,
-                self.address,
-                self.config_entry.options.get(CONF_CONNECTION, CONNECTION_AUTO),
-            )
-            try:
-                yield P21Client(transport)
-            finally:
-                await transport.close()
+            connection = self.config_entry.options.get(CONF_CONNECTION, CONNECTION_AUTO)
+            async with async_client(self.hass, self.address, connection) as client:
+                yield client
 
     async def _async_update_data(self) -> PrinterState:
         try:
@@ -112,37 +116,29 @@ class NelkoCoordinator(DataUpdateCoordinator[PrinterState | None]):
                 hw_version=self.data.config.hardware_version,
             )
 
-    async def async_print(
-        self,
-        renderer: Renderer,
-        *,
-        width_mm: int | None = None,
-        length_mm: int | None = None,
-        density: int = 15,
-        copies: int = 1,
-        preview: bool = False,
-    ) -> None:
-        """Render for the loaded label and print, or only show the result."""
-        size = (width_mm, length_mm) if width_mm and length_mm else None
-        if preview:
-            dpi = self.data.config.dpi if self.data else DEFAULT_DPI
-            label = self._choose_label(self.data, size) or STOCK_LABEL
-            await self._async_render(renderer, label.dots(dpi))
-            return
+    async def async_preview(self, renderer: Renderer, options: PrintOptions) -> None:
+        """Render for the last known label without connecting to the printer."""
+        dpi = self.data.config.dpi if self.data else DEFAULT_DPI
+        label = self._choose_label(self.data, options.size) or STOCK_LABEL
+        await self._async_render(renderer, label.dots(dpi))
 
+    async def async_print(self, renderer: Renderer, options: PrintOptions) -> None:
+        """Render for the loaded label and print."""
         state: PrinterState | None = None
         try:
             async with self._client() as client:
                 state = await client.get_state()
                 if state.roll.status is not Status.READY:
                     raise P21StatusError(state.roll.status)
-                label = self._choose_label(state, size)
+                label = self._choose_label(state, options.size)
                 if label is None:
                     raise ServiceValidationError(
                         translation_domain=DOMAIN, translation_key="label_size_unknown"
                     )
                 rendered = await self._async_render(renderer, label.dots(state.config.dpi))
-                await client.print_bitmap(label, state.config.dpi, rendered.bitmap, density, copies)
+                await client.print_bitmap(
+                    label, state.config.dpi, rendered.bitmap, options.density, options.copies
+                )
         except P21Error as err:
             if isinstance(err, P21StatusError) and state:
                 state = _with_status(state, err.status)

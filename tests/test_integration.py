@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 from PIL import Image
 import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.nelko_p21.const import DOMAIN
 from custom_components.nelko_p21.protocol import P21ConnectionError
@@ -15,6 +16,8 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 
 from .conftest import ADDRESS
+
+OTHER_ADDRESS = "11:22:33:44:55:66"
 
 
 async def _call(hass, service, **data):
@@ -154,7 +157,7 @@ async def test_settings_and_buttons(hass, entry, printer):
 async def test_unreachable_printer(hass, entry):
     with (
         patch(
-            "custom_components.nelko_p21.coordinator.async_connect",
+            "custom_components.nelko_p21.transport.async_connect",
             side_effect=P21ConnectionError("off"),
         ),
         pytest.raises(HomeAssistantError) as err,
@@ -178,7 +181,7 @@ async def test_user_flow(hass, printer, error, key):
     configure = hass.config_entries.flow.async_configure
     result = await configure(flow["flow_id"], {"address": "nonsense"})
     assert result["errors"] == {"address": "invalid_address"}
-    with patch("custom_components.nelko_p21.config_flow.async_connect", side_effect=error):
+    with patch("custom_components.nelko_p21.transport.async_connect", side_effect=error):
         result = await configure(flow["flow_id"], {"address": ADDRESS})
     assert result["errors"] == {"base": key}
     result = await configure(flow["flow_id"], {"address": ADDRESS.lower()})
@@ -207,3 +210,54 @@ async def test_bluetooth_flow(hass, printer):
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "Nelko P21"
     await hass.async_block_till_done()
+
+
+async def test_choosing_between_two_printers(hass, entry, printer):
+    other = MockConfigEntry(
+        domain=DOMAIN,
+        title="Second",
+        unique_id="11:22:33:44:55:66",
+        data={"address": "11:22:33:44:55:66"},
+    )
+    other.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(other.entry_id)
+    await hass.async_block_till_done()
+
+    with pytest.raises(ServiceValidationError) as err:
+        await _call(hass, "print_text", text="Test", preview=True)
+    assert err.value.translation_key == "printer_ambiguous"
+    with pytest.raises(ServiceValidationError) as err:
+        await _call(hass, "print_text", text="Test", preview=True, device_id="unknown")
+    assert err.value.translation_key == "printer_not_found"
+
+    [device] = dr.async_entries_for_config_entry(dr.async_get(hass), other.entry_id)
+    await _call(hass, "print_text", text="Test", preview=True, device_id=device.id)
+    assert hass.states.get("image.second_last_label").state != "unknown"
+    assert hass.states.get("image.nelko_p21_last_label").state == "unknown"
+
+
+@pytest.mark.parametrize(
+    ("service", "data", "key"),
+    [
+        ("print_text", {"text": "  "}, "nothing_to_print"),
+        ("print_text", {"text": "wort " * 200}, "text_too_long"),
+        ("print_image", {"file_path": "/allowed/missing.png"}, "file_not_readable"),
+    ],
+)
+async def test_invalid_content(hass, entry, printer, service, data, key):
+    hass.config.allowlist_external_dirs = {"/allowed"}
+    with pytest.raises(ServiceValidationError) as err:
+        await _call(hass, service, **data)
+    assert err.value.translation_key == key
+    assert not printer.jobs
+
+
+async def test_failed_refresh_keeps_the_last_state(hass, entry, printer):
+    await entry.runtime_data.async_refresh()
+    assert hass.states.get("sensor.nelko_p21_battery").state == "87"
+    with patch(
+        "custom_components.nelko_p21.transport.async_connect", side_effect=P21ConnectionError("off")
+    ):
+        await entry.runtime_data.async_refresh()
+    assert not entry.runtime_data.last_update_success
+    assert hass.states.get("sensor.nelko_p21_battery").state == "87"
