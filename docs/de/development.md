@@ -32,6 +32,18 @@ in `manifest.json` steigt. Dafür folgen Commits den
 GitHub startet für den Release-PR keine Prüfungen, weil er mit dem Standard-Token entsteht. Die
 Änderungen darin sind auf `main` bereits geprüft.
 
+## Abhängigkeiten
+
+Dependabot prüft einmal im Monat die GitHub Actions, die npm-Pakete der Dokumentation, `ruff` und
+`segno` und öffnet Pull Requests.
+
+- `segno` steht auch in `manifest.json`. Dependabot ändert diese Datei nicht. Deshalb schlagen die
+  Tests in seinem Pull Request fehl, bis du die Version auch dort anhebst. Nimm dafür einen Commit mit
+  `fix(deps):`, damit das Update veröffentlicht wird.
+- Die übrigen Versionen in `requirements_test.txt` gehören zu einem Home-Assistant-Release. Hebe sie
+  von Hand gemeinsam an.
+- `hassfest@master` und `hacs/action@main` folgen ihren Branches und brauchen keine Updates.
+
 ## Protokoll
 
 Das Druckerprotokoll ist im Projekt

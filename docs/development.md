@@ -32,6 +32,18 @@ version in `manifest.json`. Commits follow the
 GitHub does not run checks for the release pull request, because it is created with the default token.
 The changes in it have already been checked on `main`.
 
+## Dependencies
+
+Dependabot checks the GitHub Actions, the npm packages of the documentation, `ruff` and `segno` once a
+month and opens pull requests.
+
+- `segno` is also pinned in `manifest.json`. Dependabot does not change that file, so the tests of its
+  pull request fail until you raise the version there too. Use a `fix(deps):` commit for this, so that
+  the update is released.
+- The other versions in `requirements_test.txt` belong to one Home Assistant release. Raise them
+  together by hand.
+- `hassfest@master` and `hacs/action@main` follow their branches and need no updates.
+
 ## Protocol
 
 The printer protocol is described in

@@ -1,5 +1,5 @@
 pytest-homeassistant-custom-component==0.13.375
-ruff
+ruff==0.17.8
 segno==1.6.6
 # Requirements of the Home Assistant components used in the tests
 PyTurboJPEG==1.8.3

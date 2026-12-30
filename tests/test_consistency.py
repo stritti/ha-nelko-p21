@@ -35,6 +35,12 @@ def test_documentation_has_the_same_pages():
     assert {p.name for p in docs.glob("*.md")} == {p.name for p in (docs / "de").glob("*.md")}
 
 
+def test_manifest_requirements_are_the_tested_versions():
+    manifest = json.loads((TRANSLATIONS.parent / "manifest.json").read_text("utf-8"))
+    tested = (ROOT / "requirements_test.txt").read_text("utf-8").splitlines()
+    assert set(manifest["requirements"]) <= set(tested)
+
+
 def test_every_status_has_texts():
     texts = json.loads((TRANSLATIONS / "en.json").read_text("utf-8"))
     for status in Status:
